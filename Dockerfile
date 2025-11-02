@@ -1,17 +1,17 @@
-# Stage 1: Build the Angular app
-FROM node:14 AS build
+## Stage 1: Build the Angular app using Node 20 to support modern JS syntax
+FROM node:20 AS build
 WORKDIR /app
 
-# Copy package.json and install dependencies
+# Copy package files and install dependencies (including devDependencies needed for build)
 COPY package*.json ./
-RUN npm install -g @angular/cli@9
-RUN npm install
+# prefer npm ci for reproducible installs; fall back to npm install if no lockfile
+RUN if [ -f package-lock.json ]; then npm ci --silent; else npm install --silent; fi
 
-# Copy all files and build the app
+# Copy source and build using the local CLI via npx (avoids installing an older global @angular/cli)
 COPY . .
-RUN ng build --prod
+RUN npx ng build --configuration=production
 
-# Stage 2: Run with Nginx
+## Stage 2: Serve the built files with nginx
 FROM nginx:alpine
 COPY --from=build /app/dist/angular9-springboot-client /usr/share/nginx/html
 
@@ -21,5 +21,4 @@ EXPOSE 80
 # Start Nginx
 CMD ["nginx", "-g", "daemon off;"]
 
-git remote add origin https://github.com/Ravikumar-Singh/Employee-Management-System-Backend.git
 
